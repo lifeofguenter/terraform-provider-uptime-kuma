@@ -1,0 +1,11 @@
+.DS_Store
+/.idea/
+/.env
+/.playwright-mcp/
+
+# Build output
+/terraform-provider-uptime-kuma
+/dist/
+
+# Coverage
+/coverage.out

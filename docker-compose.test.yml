@@ -1,0 +1,20 @@
+# The Uptime Kuma the tests run against on this machine: `make test`, `make
+# cover` and `make e2e` start it, `make test-down` removes it. CI gives the
+# test and e2e jobs the same image, settings and health check as a service
+# (.github/workflows/ci.yml): change them together. The port is the default
+# in internal/kumatest.
+name: terraform-provider-uptime-kuma-test
+
+services:
+  uptime-kuma:
+    image: louislam/uptime-kuma:2
+    environment:
+      # Skips the first-start database setup page.
+      UPTIME_KUMA_DB_TYPE: sqlite
+    ports:
+      - "127.0.0.1:3911:3001"
+    healthcheck:
+      test: ["CMD", "extra/healthcheck"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
