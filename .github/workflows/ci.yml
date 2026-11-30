@@ -1,0 +1,139 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.17.2
+          terraform_wrapper: false
+
+      - name: gofmt, go vet, staticcheck, terraform fmt
+        run: make lint
+
+      # docs/ is what the registry shows: it must match the schema and the
+      # examples it is generated from.
+      - name: Docs are current
+        run: |
+          make docs
+          git diff --exit-code -- docs/
+
+  test:
+    runs-on: ubuntu-latest
+    # A hung test fails the run here instead of holding the runner.
+    timeout-minutes: 20
+    # The acceptance tests' Uptime Kuma: the same image, settings and health
+    # check as docker-compose.test.yml, which runs it on a developer's
+    # machine. The runner starts it before the first step, once healthy,
+    # and removes it when the job ends.
+    services:
+      terraform-provider-uptime-kuma-test-uptime-kuma:
+        image: louislam/uptime-kuma:2
+        env:
+          UPTIME_KUMA_DB_TYPE: sqlite
+        ports:
+          - 3911:3001
+        options: >-
+          --health-cmd="extra/healthcheck"
+          --health-interval=2s --health-timeout=5s --health-retries=60
+    env:
+      UPTIME_KUMA_TEST_URL: http://127.0.0.1:3911
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.17.2
+          terraform_wrapper: false
+
+      - name: Test + coverage
+        run: make cover
+
+      # The gate prints the total to the log; this renders the same profile
+      # as a per-package table on the run page. Also after a failure: the
+      # profile is still written, and that run is where it matters most.
+      - name: Coverage summary
+        if: ${{ !cancelled() && hashFiles('coverage.out') != '' }}
+        run: node scripts/coverage-summary.mjs coverage.out >> "$GITHUB_STEP_SUMMARY"
+
+      # Coveralls keeps the coverage history and comments on pull requests.
+      - name: Upload coverage to Coveralls
+        if: ${{ !cancelled() && hashFiles('coverage.out') != '' }}
+        uses: coverallsapp/github-action@v2
+        with:
+          file: coverage.out
+          format: golang
+
+  # The provider as it is released, built and loaded by the terraform CLI
+  # through dev_overrides: apply, an empty plan, import, destroy, and checks
+  # of what it created over Uptime Kuma's own HTTP endpoints.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # The same image, settings and health check as docker-compose.test.yml.
+    services:
+      terraform-provider-uptime-kuma-e2e-uptime-kuma:
+        image: louislam/uptime-kuma:2
+        env:
+          UPTIME_KUMA_DB_TYPE: sqlite
+        ports:
+          - 3911:3001
+        options: >-
+          --health-cmd="extra/healthcheck"
+          --health-interval=2s --health-timeout=5s --health-retries=60
+    env:
+      UPTIME_KUMA_TEST_URL: http://127.0.0.1:3911
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.17.2
+          terraform_wrapper: false
+
+      - name: Binary end-to-end
+        run: make e2e
+
+  # Every release target builds, with the release configuration, unsigned.
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - uses: goreleaser/goreleaser-action@v7
+        with:
+          version: '~> v2'
+          args: release --snapshot --clean --skip=sign
