@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"time"
 
+	"github.com/hashicorp/terraform-plugin-framework-timetypes/timetypes"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -132,6 +134,30 @@ func stringList(values []string) types.List {
 	return types.ListValueMust(types.StringType, elems)
 }
 
+// mustExist reports an object the server does not have right after saving
+// it, which leaves nothing to put in the state.
+func mustExist(found bool, what string, diags *diag.Diagnostics) {
+	if !found {
+		diags.AddError("Read "+what, "The "+what+" is not on the server after saving it.")
+	}
+}
+
 func errorDiag(diags *diag.Diagnostics, action string, err error) {
 	diags.AddError(action, err.Error())
+}
+
+// timestamp reads a date the server sent without a zone, in loc. It keeps
+// prior when that is the same instant, so the configuration's way of writing
+// it stands, and is null for an empty or unreadable date.
+func timestamp(s string, loc *time.Location, prior timetypes.RFC3339) timetypes.RFC3339 {
+	t, err := kuma.ParseLocalTime(s, loc)
+	if err != nil {
+		return timetypes.NewRFC3339Null()
+	}
+
+	if p, d := prior.ValueRFC3339Time(); !d.HasError() && p.Equal(t) {
+		return prior
+	}
+
+	return timetypes.NewRFC3339TimeValue(t)
 }

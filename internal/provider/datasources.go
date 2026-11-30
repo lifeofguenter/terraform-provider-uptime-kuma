@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/datasourcevalidator"
@@ -147,7 +148,7 @@ func (d *monitorDataSource) Read(ctx context.Context, req datasource.ReadRequest
 	}
 
 	var active kuma.Bool
-	_ = active.UnmarshalJSON(nonEmpty(full["active"]))
+	_ = json.Unmarshal(full["active"], &active)
 
 	m.ID = types.Int64Value(full.ID())
 	m.Name = types.StringValue(full.String("name"))

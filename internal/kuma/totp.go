@@ -26,12 +26,7 @@ func decodeTOTPSecret(secret string) ([]byte, error) {
 }
 
 // totp returns the six digit code for the 30 second window holding t.
-func totp(secret string, t time.Time) (string, error) {
-	key, err := decodeTOTPSecret(secret)
-	if err != nil {
-		return "", err
-	}
-
+func totp(key []byte, t time.Time) string {
 	var counter [8]byte
 	binary.BigEndian.PutUint64(counter[:], uint64(t.Unix()/30))
 
@@ -42,5 +37,5 @@ func totp(secret string, t time.Time) (string, error) {
 	offset := sum[len(sum)-1] & 0x0f
 	code := binary.BigEndian.Uint32(sum[offset:offset+4]) & 0x7fffffff
 
-	return fmt.Sprintf("%06d", code%1_000_000), nil
+	return fmt.Sprintf("%06d", code%1_000_000)
 }

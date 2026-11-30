@@ -183,14 +183,10 @@ func (c *Client) EditMaintenance(ctx context.Context, m Maintenance) error {
 	return nil
 }
 
-// SetMaintenanceActive pauses or resumes a maintenance.
-func (c *Client) SetMaintenanceActive(ctx context.Context, id int64, active bool) error {
-	event := "pauseMaintenance"
-	if active {
-		event = "resumeMaintenance"
-	}
-
-	return c.do(ctx, nil, event, id)
+// PauseMaintenance stops a maintenance's schedule. Saving it with active
+// set starts it again.
+func (c *Client) PauseMaintenance(ctx context.Context, id int64) error {
+	return c.do(ctx, nil, "pauseMaintenance", id)
 }
 
 // SetMaintenanceMonitors replaces the monitors a maintenance covers.

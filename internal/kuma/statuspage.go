@@ -7,7 +7,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"strings"
 )
 
 // StatusPageThemes are the colour schemes a status page can use.
@@ -88,25 +87,12 @@ func (c *Client) GetStatusPage(ctx context.Context, slug string) (StatusPage, []
 
 // The groups are only on the page's public data, served over HTTP.
 func (c *Client) statusPageGroups(ctx context.Context, slug string) ([]StatusPageGroup, error) {
-	u, err := url.Parse(c.cfg.URL)
-	if err != nil {
-		return nil, err
-	}
-
-	u.Path = strings.TrimSuffix(u.Path, "/") + "/api/status-page/" + url.PathEscape(slug)
-	u.RawQuery = ""
+	u := endpoint(c.base, "/api/status-page/"+url.PathEscape(slug))
 
 	ctx, cancel := context.WithTimeout(ctx, c.cfg.Timeout)
 	defer cancel()
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	for k, v := range c.header {
-		req.Header[k] = v
-	}
+	req := (&http.Request{Method: http.MethodGet, URL: u, Host: u.Host, Header: c.header.Clone()}).WithContext(ctx)
 
 	resp, err := c.http.Do(req)
 	if err != nil {

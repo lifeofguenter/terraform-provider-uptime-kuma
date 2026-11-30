@@ -193,7 +193,7 @@ func (r *statusPageResource) Schema(_ context.Context, _ resource.SchemaRequest,
 									},
 									"url": schema.StringAttribute{
 										Optional:            true,
-										MarkdownDescription: "Address the name links to instead of the one the monitor checks. Needs `send_url`.",
+										MarkdownDescription: "Address the name links to instead of the one the monitor checks. Needs `send_url`. An import reads a link to the monitor's own address as no `url`.",
 										Validators:          []validator.String{stringvalidator.LengthAtLeast(1)},
 									},
 								},

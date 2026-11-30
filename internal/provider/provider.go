@@ -4,7 +4,7 @@ package provider
 import (
 	"context"
 	"crypto/sha256"
-	"encoding/json"
+	"fmt"
 	"maps"
 	"os"
 	"slices"
@@ -177,12 +177,8 @@ var (
 )
 
 func sharedClient(cfg kuma.Config) (*kuma.Client, error) {
-	raw, err := json.Marshal(cfg)
-	if err != nil {
-		return nil, err
-	}
-
-	key := sha256.Sum256(raw)
+	// %#v prints maps sorted by key, so equal configurations give equal keys.
+	key := sha256.Sum256(fmt.Appendf(nil, "%#v", cfg))
 
 	clientsMu.Lock()
 	defer clientsMu.Unlock()

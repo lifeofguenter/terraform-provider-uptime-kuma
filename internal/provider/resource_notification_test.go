@@ -31,6 +31,10 @@ resource "uptimekuma_notification" "n" {
 data "uptimekuma_notification" "n" {
   id = uptimekuma_notification.n.id
 }
+
+data "uptimekuma_notification" "by_name" {
+  name = uptimekuma_notification.n.name
+}
 `, n),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("uptimekuma_notification.n", "name", n),
@@ -38,6 +42,7 @@ data "uptimekuma_notification" "n" {
 					resource.TestCheckResourceAttr("uptimekuma_notification.n", "is_default", "false"),
 					resource.TestCheckResourceAttrPair("data.uptimekuma_notification.n", "name", "uptimekuma_notification.n", "name"),
 					resource.TestCheckResourceAttr("data.uptimekuma_notification.n", "type", "ntfy"),
+					resource.TestCheckResourceAttrPair("data.uptimekuma_notification.by_name", "id", "uptimekuma_notification.n", "id"),
 				),
 			},
 			{

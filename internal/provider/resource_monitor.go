@@ -3,10 +3,9 @@ package provider
 import (
 	"context"
 	"crypto/rand"
+	"encoding/json"
 	"errors"
-	"fmt"
 	"math"
-	"math/big"
 	"slices"
 	"strings"
 
@@ -211,12 +210,7 @@ func (r *monitorResource) request(ctx context.Context, plan tfsdk.Plan, e monito
 	if !e.PushToken.IsNull() && !e.PushToken.IsUnknown() {
 		fields["pushToken"] = e.PushToken.ValueString()
 	} else if e.Type.ValueString() == "push" {
-		token, err := randomToken(pushTokenLength)
-		if err != nil {
-			errorDiag(diags, "Generate push token", err)
-		}
-
-		fields["pushToken"] = token
+		fields["pushToken"] = pushToken()
 	}
 
 	return fields
@@ -353,8 +347,8 @@ func (r *monitorResource) read(ctx context.Context, id int64, prior stateGetter,
 
 func writeMonitor(ctx context.Context, m kuma.Monitor, prior stateGetter, state *tfsdk.State, diags *diag.Diagnostics) {
 	var active, forceInactive kuma.Bool
-	_ = active.UnmarshalJSON(nonEmpty(m["active"]))
-	_ = forceInactive.UnmarshalJSON(nonEmpty(m["forceInactive"]))
+	_ = json.Unmarshal(m["active"], &active)
+	_ = json.Unmarshal(m["forceInactive"], &forceInactive)
 
 	// The server reports a monitor in a paused group as inactive, whatever
 	// its own setting: keep the setting.
@@ -391,14 +385,6 @@ func writeMonitor(ctx context.Context, m kuma.Monitor, prior stateGetter, state 
 	writeFields(ctx, m, prior, state, diags)
 }
 
-func nonEmpty(raw []byte) []byte {
-	if len(raw) == 0 {
-		return []byte("null")
-	}
-
-	return raw
-}
-
 // syncTags adds and removes tags so the monitor carries exactly want.
 func (r *monitorResource) syncTags(ctx context.Context, id int64, had, want []monitorTag) error {
 	for _, t := range had {
@@ -420,22 +406,10 @@ func (r *monitorResource) syncTags(ctx context.Context, id int64, had, want []mo
 	return nil
 }
 
-const tokenAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
-
-func randomToken(n int) (string, error) {
-	b := make([]byte, n)
-	limit := big.NewInt(int64(len(tokenAlphabet)))
-
-	for i := range b {
-		k, err := rand.Int(rand.Reader, limit)
-		if err != nil {
-			return "", fmt.Errorf("random token: %w", err)
-		}
-
-		b[i] = tokenAlphabet[k.Int64()]
-	}
-
-	return string(b), nil
+// pushToken returns a new random push token, letters and digits like the
+// ones Uptime Kuma's web interface makes.
+func pushToken() string {
+	return (rand.Text() + rand.Text())[:pushTokenLength]
 }
 
 // pushTokenPlan keeps the token a monitor has, and plans a new one for a

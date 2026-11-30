@@ -80,7 +80,7 @@ Required:
 Optional:
 
 - `send_url` (Boolean) Link the monitor's name, to `url` or else to the address it checks. Defaults to `false`.
-- `url` (String) Address the name links to instead of the one the monitor checks. Needs `send_url`.
+- `url` (String) Address the name links to instead of the one the monitor checks. Needs `send_url`. An import reads a link to the monitor's own address as no `url`.
 
 ## Import
 

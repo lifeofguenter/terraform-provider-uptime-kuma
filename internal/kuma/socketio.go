@@ -48,7 +48,7 @@ var ErrClosed = errors.New("connection to Uptime Kuma closed")
 type eventFunc func(event string, args []json.RawMessage)
 
 type socket struct {
-	conn    *websocket.Conn
+	conn    wsConn
 	onEvent eventFunc
 
 	// The server pings every pingInterval and gives up after pingTimeout
@@ -64,30 +64,47 @@ type socket struct {
 	err       error
 }
 
-// socketURL turns the address of an Uptime Kuma instance into the address of
-// its Socket.IO endpoint.
-func socketURL(base string) (string, error) {
-	u, err := url.Parse(base)
+// parseBase reads the address of an Uptime Kuma instance.
+func parseBase(raw string) (*url.URL, error) {
+	u, err := url.Parse(raw)
 	if err != nil {
-		return "", fmt.Errorf("invalid URL %q: %w", base, err)
+		return nil, fmt.Errorf("invalid URL %q: %w", raw, err)
 	}
 
-	switch u.Scheme {
-	case "http", "ws":
-		u.Scheme = "ws"
-	case "https", "wss":
-		u.Scheme = "wss"
-	default:
-		return "", fmt.Errorf("invalid URL %q: scheme must be http or https", base)
+	if u.Scheme != "http" && u.Scheme != "https" {
+		return nil, fmt.Errorf("invalid URL %q: scheme must be http or https", raw)
 	}
 
 	if u.Host == "" {
-		return "", fmt.Errorf("invalid URL %q: no host", base)
+		return nil, fmt.Errorf("invalid URL %q: no host", raw)
 	}
 
-	u.Path = strings.TrimSuffix(u.Path, "/") + "/socket.io/"
-	u.RawQuery = url.Values{"EIO": {"4"}, "transport": {"websocket"}}.Encode()
+	u.Path = strings.TrimSuffix(u.Path, "/")
+	u.RawQuery = ""
 	u.Fragment = ""
+
+	return u, nil
+}
+
+// endpoint returns the address of path on the instance.
+func endpoint(base *url.URL, path string) *url.URL {
+	u := *base
+	u.Path += path
+
+	return &u
+}
+
+// socketURL turns the address of an Uptime Kuma instance into the address of
+// its Socket.IO endpoint.
+func socketURL(base string) (string, error) {
+	b, err := parseBase(base)
+	if err != nil {
+		return "", err
+	}
+
+	u := endpoint(b, "/socket.io/")
+	u.Scheme = "ws" + strings.TrimPrefix(u.Scheme, "http")
+	u.RawQuery = url.Values{"EIO": {"4"}, "transport": {"websocket"}}.Encode()
 
 	return u.String(), nil
 }
@@ -115,6 +132,24 @@ func dial(ctx context.Context, base string, httpClient *http.Client, header http
 
 	conn.SetReadLimit(readLimit)
 
+	s, err := open(ctx, conn, onEvent)
+	if err != nil {
+		return nil, fmt.Errorf("connect to %s: %w", base, err)
+	}
+
+	return s, nil
+}
+
+// wsConn is what the socket uses of a WebSocket connection. Tests put a
+// connection that fails on demand in its place.
+type wsConn interface {
+	Read(ctx context.Context) (websocket.MessageType, []byte, error)
+	Write(ctx context.Context, typ websocket.MessageType, p []byte) error
+	Close(code websocket.StatusCode, reason string) error
+}
+
+// open does the handshake on a connected WebSocket and starts reading.
+func open(ctx context.Context, conn wsConn, onEvent eventFunc) (*socket, error) {
 	s := &socket{
 		conn:    conn,
 		onEvent: onEvent,
@@ -125,7 +160,7 @@ func dial(ctx context.Context, base string, httpClient *http.Client, header http
 	if err := s.handshake(ctx); err != nil {
 		_ = conn.Close(websocket.StatusProtocolError, "handshake failed")
 
-		return nil, fmt.Errorf("connect to %s: %w", base, err)
+		return nil, err
 	}
 
 	go s.readLoop()

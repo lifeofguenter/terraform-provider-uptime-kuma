@@ -129,6 +129,12 @@ resource "uptimekuma_monitor" "push" {
 data "uptimekuma_monitor" "push" {
   name = uptimekuma_monitor.push.name
 }
+
+resource "uptimekuma_monitor" "late" {
+  name = "%[1]s-late"
+  type = "http"
+  url  = "https://example.com"
+}
 `, n),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttrPair("uptimekuma_monitor.push", "parent_id", "uptimekuma_monitor.group", "id"),
@@ -153,8 +159,15 @@ resource "uptimekuma_monitor" "push" {
   type       = "push"
   push_token = "fixed-token-%[1]s"
 }
+
+# Becomes a push monitor: it gets a token.
+resource "uptimekuma_monitor" "late" {
+  name = "%[1]s-late"
+  type = "push"
+}
 `, n),
 				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestMatchResourceAttr("uptimekuma_monitor.late", "push_token", regexpPushToken),
 					resource.TestCheckResourceAttr("uptimekuma_monitor.push", "push_token", "fixed-token-"+n),
 					resource.TestCheckNoResourceAttr("uptimekuma_monitor.push", "parent_id"),
 				),

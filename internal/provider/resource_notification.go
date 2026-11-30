@@ -128,7 +128,7 @@ func (r *notificationResource) Create(ctx context.Context, req resource.CreateRe
 	}
 
 	plan.ID = types.Int64Value(id)
-	r.read(ctx, &plan, &resp.Diagnostics)
+	mustExist(r.read(ctx, &plan, &resp.Diagnostics), "notification", &resp.Diagnostics)
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 }
 
@@ -196,7 +196,7 @@ func (r *notificationResource) Update(ctx context.Context, req resource.UpdateRe
 	}
 
 	plan.ID = state.ID
-	r.read(ctx, &plan, &resp.Diagnostics)
+	mustExist(r.read(ctx, &plan, &resp.Diagnostics), "notification", &resp.Diagnostics)
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 }
 

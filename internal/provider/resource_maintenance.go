@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -25,6 +26,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	"github.com/lifeofguenter/terraform-provider-uptime-kuma/internal/kuma"
@@ -252,14 +254,27 @@ func (r *maintenanceResource) ValidateConfig(ctx context.Context, req resource.V
 	}
 }
 
-func (r *maintenanceResource) request(ctx context.Context, plan maintenanceModel, diags *diag.Diagnostics) (kuma.Maintenance, *time.Location) {
+// planned reads the plan and turns it into what the server takes.
+func (r *maintenanceResource) planned(ctx context.Context, p tfsdk.Plan, diags *diag.Diagnostics) (maintenanceModel, kuma.Maintenance, bool) {
+	var plan maintenanceModel
+
+	diags.Append(p.Get(ctx, &plan)...)
+
+	if diags.HasError() {
+		return plan, kuma.Maintenance{}, false
+	}
+
 	loc, err := r.client.Location(ctx, plan.Timezone.ValueString())
 	if err != nil {
 		errorDiag(diags, "Time zone", err)
 
-		return kuma.Maintenance{}, nil
+		return plan, kuma.Maintenance{}, false
 	}
 
+	return plan, request(ctx, plan, loc, diags), !diags.HasError()
+}
+
+func request(ctx context.Context, plan maintenanceModel, loc *time.Location, diags *diag.Diagnostics) kuma.Maintenance {
 	m := kuma.Maintenance{
 		Title:           plan.Title.ValueString(),
 		Description:     plan.Description.ValueString(),
@@ -315,7 +330,7 @@ func (r *maintenanceResource) request(ctx context.Context, plan maintenanceModel
 		m.DurationMinutes = kuma.Int(plan.DurationMinutes.ValueInt64())
 	}
 
-	return m, loc
+	return m
 }
 
 func (r *maintenanceResource) setLinks(ctx context.Context, id int64, plan maintenanceModel, diags *diag.Diagnostics) {
@@ -331,12 +346,8 @@ func (r *maintenanceResource) setLinks(ctx context.Context, id int64, plan maint
 }
 
 func (r *maintenanceResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
-	var plan maintenanceModel
-
-	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
-
-	m, _ := r.request(ctx, plan, &resp.Diagnostics)
-	if resp.Diagnostics.HasError() {
+	plan, m, ok := r.planned(ctx, req.Plan, &resp.Diagnostics)
+	if !ok {
 		return
 	}
 
@@ -352,7 +363,7 @@ func (r *maintenanceResource) Create(ctx context.Context, req resource.CreateReq
 
 	if !plan.Active.ValueBool() {
 		// A new maintenance starts running; pausing stops its schedule.
-		if err := r.client.SetMaintenanceActive(ctx, id, false); err != nil {
+		if err := r.client.PauseMaintenance(ctx, id); err != nil {
 			errorDiag(&resp.Diagnostics, "Pause maintenance", err)
 
 			return
@@ -365,7 +376,7 @@ func (r *maintenanceResource) Create(ctx context.Context, req resource.CreateReq
 		return
 	}
 
-	r.read(ctx, &plan, &resp.Diagnostics)
+	mustExist(r.read(ctx, &plan, &resp.Diagnostics), "maintenance", &resp.Diagnostics)
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 }
 
@@ -400,15 +411,10 @@ func (r *maintenanceResource) read(ctx context.Context, s *maintenanceModel, dia
 		return true
 	}
 
-	tz := m.TimezoneOption
-	if tz == "" {
-		tz = kuma.SameAsServer
-	}
-
-	loc, err := r.client.Location(ctx, m.Timezone)
-	if err != nil {
-		loc = time.UTC
-	}
+	// Maintenance from before time zones has no option: it runs in the
+	// server's zone.
+	tz := cmp.Or(m.TimezoneOption, kuma.SameAsServer)
+	loc := kuma.LocationOrUTC(m.Timezone)
 
 	s.Title = types.StringValue(m.Title)
 	s.Description = nullIfEmpty(m.Description)
@@ -422,8 +428,8 @@ func (r *maintenanceResource) read(ctx context.Context, s *maintenanceModel, dia
 	used := maintenanceAttrs[m.Strategy]
 	uses := func(name string) bool { return slices.Contains(used, name) }
 
-	s.StartDate = readDate(m.DateRange, 0, loc, s.StartDate, uses("start_date"), diags)
-	s.EndDate = readDate(m.DateRange, 1, loc, s.EndDate, uses("end_date"), diags)
+	s.StartDate = readDate(m.DateRange, 0, uses("start_date"), loc, s.StartDate)
+	s.EndDate = readDate(m.DateRange, 1, uses("end_date"), loc, s.EndDate)
 
 	s.StartTime, s.EndTime = types.StringNull(), types.StringNull()
 	if uses("start_time") && len(m.TimeRange) == 2 {
@@ -465,27 +471,14 @@ func (r *maintenanceResource) read(ctx context.Context, s *maintenanceModel, dia
 	return true
 }
 
-// readDate converts a wall clock date of the server to a timestamp, keeping
-// the configured text when it is the same instant.
-func readDate(dates []*string, i int, loc *time.Location, prior timetypes.RFC3339, used bool, diags *diag.Diagnostics) timetypes.RFC3339 {
-	if !used || i >= len(dates) || dates[i] == nil || *dates[i] == "" {
+// readDate reads the i-th date of a maintenance's range: null when its
+// strategy does not use it or it is not set.
+func readDate(dates []*string, i int, used bool, loc *time.Location, prior timetypes.RFC3339) timetypes.RFC3339 {
+	if !used || i >= len(dates) || dates[i] == nil {
 		return timetypes.NewRFC3339Null()
 	}
 
-	t, err := kuma.ParseLocalTime(*dates[i], loc)
-	if err != nil {
-		errorDiag(diags, "Read maintenance", err)
-
-		return prior
-	}
-
-	if !prior.IsNull() && !prior.IsUnknown() {
-		if p, d := prior.ValueRFC3339Time(); !d.HasError() && p.Equal(t) {
-			return prior
-		}
-	}
-
-	return timetypes.NewRFC3339TimeValue(t)
+	return timestamp(*dates[i], loc, prior)
 }
 
 func sorted(ids []int64) []int64 {
@@ -495,13 +488,12 @@ func sorted(ids []int64) []int64 {
 }
 
 func (r *maintenanceResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	var plan, state maintenanceModel
+	var state maintenanceModel
 
-	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 
-	m, _ := r.request(ctx, plan, &resp.Diagnostics)
-	if resp.Diagnostics.HasError() {
+	plan, m, ok := r.planned(ctx, req.Plan, &resp.Diagnostics)
+	if !ok || resp.Diagnostics.HasError() {
 		return
 	}
 
@@ -515,7 +507,7 @@ func (r *maintenanceResource) Update(ctx context.Context, req resource.UpdateReq
 	}
 
 	if !plan.Active.ValueBool() {
-		if err := r.client.SetMaintenanceActive(ctx, id, false); err != nil {
+		if err := r.client.PauseMaintenance(ctx, id); err != nil {
 			errorDiag(&resp.Diagnostics, "Pause maintenance", err)
 
 			return
@@ -529,7 +521,7 @@ func (r *maintenanceResource) Update(ctx context.Context, req resource.UpdateReq
 	}
 
 	plan.ID = state.ID
-	r.read(ctx, &plan, &resp.Diagnostics)
+	mustExist(r.read(ctx, &plan, &resp.Diagnostics), "maintenance", &resp.Diagnostics)
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 }
 
