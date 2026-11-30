@@ -85,12 +85,17 @@ resource "uptimekuma_monitor" "m" {
 data "uptimekuma_docker_host" "h" {
   name = uptimekuma_docker_host.h.name
 }
+
+data "uptimekuma_docker_host" "by_id" {
+  id = uptimekuma_docker_host.h.id
+}
 `, n),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("uptimekuma_docker_host.h", "docker_type", "socket"),
 					resource.TestCheckResourceAttrPair("uptimekuma_monitor.m", "docker_host_id", "uptimekuma_docker_host.h", "id"),
 					resource.TestCheckResourceAttr("uptimekuma_monitor.m", "docker_container", "web"),
 					resource.TestCheckResourceAttrPair("data.uptimekuma_docker_host.h", "id", "uptimekuma_docker_host.h", "id"),
+					resource.TestCheckResourceAttr("data.uptimekuma_docker_host.by_id", "name", n),
 				),
 			},
 			{

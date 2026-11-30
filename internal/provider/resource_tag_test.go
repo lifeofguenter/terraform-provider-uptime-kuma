@@ -23,6 +23,10 @@ resource "uptimekuma_tag" "t" {
 data "uptimekuma_tag" "by_name" {
   name = uptimekuma_tag.t.name
 }
+
+data "uptimekuma_tag" "by_id" {
+  id = uptimekuma_tag.t.id
+}
 `, n),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("uptimekuma_tag.t", "name", n),
@@ -30,6 +34,7 @@ data "uptimekuma_tag" "by_name" {
 					resource.TestCheckResourceAttrSet("uptimekuma_tag.t", "id"),
 					resource.TestCheckResourceAttrPair("data.uptimekuma_tag.by_name", "id", "uptimekuma_tag.t", "id"),
 					resource.TestCheckResourceAttr("data.uptimekuma_tag.by_name", "color", "#2563eb"),
+					resource.TestCheckResourceAttr("data.uptimekuma_tag.by_id", "name", n),
 				),
 			},
 			{

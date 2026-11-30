@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -58,9 +59,11 @@ func (e *Error) Error() string {
 // the connection open, and reconnects when it has dropped. A Client is safe
 // for concurrent use.
 type Client struct {
-	cfg    Config
-	http   *http.Client
-	header http.Header
+	cfg     Config
+	base    *url.URL
+	totpKey []byte
+	http    *http.Client
+	header  http.Header
 
 	mu         sync.Mutex
 	sock       *socket
@@ -77,7 +80,8 @@ type Client struct {
 
 // New checks the configuration and returns a Client. It does not connect.
 func New(cfg Config) (*Client, error) {
-	if _, err := socketURL(cfg.URL); err != nil {
+	base, err := parseBase(cfg.URL)
+	if err != nil {
 		return nil, err
 	}
 
@@ -85,8 +89,10 @@ func New(cfg Config) (*Client, error) {
 		return nil, errors.New("username and password must be set together")
 	}
 
+	var totpKey []byte
+
 	if cfg.TOTPSecret != "" {
-		if _, err := decodeTOTPSecret(cfg.TOTPSecret); err != nil {
+		if totpKey, err = decodeTOTPSecret(cfg.TOTPSecret); err != nil {
 			return nil, err
 		}
 	}
@@ -106,10 +112,12 @@ func New(cfg Config) (*Client, error) {
 	}
 
 	return &Client{
-		cfg:    cfg,
-		http:   &http.Client{Transport: transport},
-		header: header,
-		state:  newState(),
+		cfg:     cfg,
+		base:    base,
+		totpKey: totpKey,
+		http:    &http.Client{Transport: transport},
+		header:  header,
+		state:   newState(),
 	}, nil
 }
 
@@ -263,7 +271,7 @@ func (c *Client) login(ctx context.Context, s *socket) error {
 	}
 
 	if res.TokenRequired {
-		if c.cfg.TOTPSecret == "" {
+		if c.totpKey == nil {
 			return errors.New("login: the user has two-factor authentication on, set totp_secret")
 		}
 
@@ -273,12 +281,7 @@ func (c *Client) login(ctx context.Context, s *socket) error {
 		// window's code.
 		now := time.Now()
 		for _, t := range []time.Time{now, now.Add(30 * time.Second)} {
-			token, err := totp(c.cfg.TOTPSecret, t)
-			if err != nil {
-				return err
-			}
-
-			creds["token"] = token
+			creds["token"] = totp(c.totpKey, t)
 			res = loginResult{}
 
 			if err := callInto(ctx, s, &res, "login", creds); err != nil {
@@ -314,21 +317,37 @@ func (c *Client) onEvent(prompt chan<- string) eventFunc {
 	}
 }
 
-func callInto(ctx context.Context, s *socket, out any, event string, args ...any) error {
-	res, err := s.call(ctx, event, args...)
+// first returns the first argument of an answer, which is all the server
+// sends back.
+func first(event string, res []json.RawMessage, err error) (json.RawMessage, error) {
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	if len(res) == 0 {
-		return fmt.Errorf("%s: empty answer", event)
+		return nil, fmt.Errorf("%s: empty answer", event)
 	}
 
-	if err := json.Unmarshal(res[0], out); err != nil {
+	return res[0], nil
+}
+
+func decode(event string, raw json.RawMessage, out any) error {
+	if err := json.Unmarshal(raw, out); err != nil {
 		return fmt.Errorf("%s: decode answer: %w", event, err)
 	}
 
 	return nil
+}
+
+func callInto(ctx context.Context, s *socket, out any, event string, args ...any) error {
+	res, err := s.call(ctx, event, args...)
+
+	raw, err := first(event, res, err)
+	if err != nil {
+		return err
+	}
+
+	return decode(event, raw, out)
 }
 
 // call emits an event and returns the first argument of the answer.
@@ -342,15 +361,8 @@ func (c *Client) call(ctx context.Context, event string, args ...any) (json.RawM
 	defer cancel()
 
 	res, err := s.call(ctx, event, args...)
-	if err != nil {
-		return nil, err
-	}
 
-	if len(res) == 0 {
-		return nil, fmt.Errorf("%s: empty answer", event)
-	}
-
-	return res[0], nil
+	return first(event, res, err)
 }
 
 type result struct {
@@ -367,8 +379,8 @@ func (c *Client) do(ctx context.Context, out any, event string, args ...any) err
 	}
 
 	var res result
-	if err := json.Unmarshal(raw, &res); err != nil {
-		return fmt.Errorf("%s: decode answer: %w", event, err)
+	if err := decode(event, raw, &res); err != nil {
+		return err
 	}
 
 	if !res.OK {
@@ -379,11 +391,7 @@ func (c *Client) do(ctx context.Context, out any, event string, args ...any) err
 		return nil
 	}
 
-	if err := json.Unmarshal(raw, out); err != nil {
-		return fmt.Errorf("%s: decode answer: %w", event, err)
-	}
-
-	return nil
+	return decode(event, raw, out)
 }
 
 // Uptime Kuma answers with translation keys where its web interface shows a
@@ -432,14 +440,16 @@ func (c *Client) ServerLocation(ctx context.Context) (*time.Location, error) {
 		return nil, err
 	}
 
-	if info.ServerTimezone == "" {
-		return time.UTC, nil
-	}
+	return LocationOrUTC(info.ServerTimezone), nil
+}
 
-	loc, err := time.LoadLocation(info.ServerTimezone)
+// LocationOrUTC returns the named time zone, UTC for an empty name or one
+// this system does not know.
+func LocationOrUTC(name string) *time.Location {
+	loc, err := time.LoadLocation(name)
 	if err != nil {
-		return time.UTC, nil // an unknown zone name falls back to UTC
+		return time.UTC
 	}
 
-	return loc, nil
+	return loc
 }

@@ -68,7 +68,7 @@ Needs Go (the version in `go.mod`), Terraform and Docker.
 | :--- | :--- |
 | `make build` | Build the provider |
 | `make test` | Unit and acceptance tests |
-| `make cover` | Tests gated at 85% coverage, writing `coverage.out` |
+| `make cover` | Tests gated at 100% coverage, writing `coverage.out` |
 | `make e2e` | Build the provider binary and apply, plan, import and destroy `e2e/testdata/main.tf` with the `terraform` CLI |
 | `make lint` | gofmt, go vet, staticcheck, `terraform fmt` of the Terraform files |
 | `make docs` | Generate `docs/` from the schema and `examples/` |
@@ -77,7 +77,7 @@ Needs Go (the version in `go.mod`), Terraform and Docker.
 The tests run against the Uptime Kuma in `docker-compose.test.yml` on
 `127.0.0.1:3911`, which `make test`, `make cover` and `make e2e` start. They
 create the first user on a fresh instance. A run of `make e2e` logs in six
-times and the other tests about four, so repeating them within a minute
+times and the other tests about five, so repeating them within a minute
 reaches the server's limit of 20 logins ("Too frequently, try again later"). `UPTIME_KUMA_TEST_URL`,
 `UPTIME_KUMA_TEST_USERNAME` and `UPTIME_KUMA_TEST_PASSWORD` point them at
 another one: they create and delete objects there, and

@@ -27,6 +27,12 @@ resource "uptimekuma_monitor" "b" {
   url  = "https://example.com"
 }
 
+resource "uptimekuma_monitor" "c" {
+  name = "%[1]s-c"
+  type = "http"
+  url  = "https://example.org"
+}
+
 resource "uptimekuma_status_page" "p" {
   slug            = %[1]q
   title           = "Service status"
@@ -43,8 +49,8 @@ resource "uptimekuma_status_page" "p" {
       monitors = [{ id = uptimekuma_monitor.b.id, send_url = true }, { id = uptimekuma_monitor.a.id, send_url = true, url = "https://docs.example.com/a" }]
     },
     {
-      name     = "Empty"
-      monitors = []
+      name     = "Other"
+      monitors = [{ id = uptimekuma_monitor.c.id, send_url = true, url = "https://example.org" }]
     },
   ]
 }
@@ -65,6 +71,8 @@ data "uptimekuma_status_page" "p" {
 					resource.TestCheckResourceAttr("uptimekuma_status_page.p", "groups.0.monitors.1.send_url", "true"),
 					resource.TestCheckResourceAttr("uptimekuma_status_page.p", "groups.0.monitors.1.url", "https://docs.example.com/a"),
 					resource.TestCheckNoResourceAttr("uptimekuma_status_page.p", "groups.0.monitors.0.url"),
+					// The monitor's own address, written out: kept as configured.
+					resource.TestCheckResourceAttr("uptimekuma_status_page.p", "groups.1.monitors.0.url", "https://example.org"),
 					resource.TestCheckResourceAttrPair("data.uptimekuma_status_page.p", "id", "uptimekuma_status_page.p", "id"),
 					resource.TestCheckResourceAttr("data.uptimekuma_status_page.p", "description", "Everything we run"),
 				),
@@ -75,6 +83,8 @@ data "uptimekuma_status_page" "p" {
 				ImportStateId:                        n,
 				ImportStateVerify:                    true,
 				ImportStateVerifyIdentifierAttribute: "slug",
+				// A link to the monitor's own address reads as no link.
+				ImportStateVerifyIgnore: []string{"groups.1.monitors.0.url"},
 			},
 			{
 				Config: hcl(`

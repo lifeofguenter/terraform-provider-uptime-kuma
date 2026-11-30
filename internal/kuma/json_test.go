@@ -87,7 +87,10 @@ func TestFindByID(t *testing.T) {
 
 func TestTOTP(t *testing.T) {
 	// RFC 6238 appendix B, SHA-1, cut to six digits.
-	const secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+	key, err := decodeTOTPSecret("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ")
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	for unix, want := range map[int64]string{
 		59:          "287082",
@@ -95,14 +98,13 @@ func TestTOTP(t *testing.T) {
 		1234567890:  "005924",
 		20000000000: "353130",
 	} {
-		got, err := totp(secret, time.Unix(unix, 0))
-		if err != nil || got != want {
-			t.Errorf("totp(%d) = %s, %v; want %s", unix, got, err, want)
+		if got := totp(key, time.Unix(unix, 0)); got != want {
+			t.Errorf("totp(%d) = %s; want %s", unix, got, want)
 		}
 	}
 
-	if _, err := totp("!", time.Now()); err == nil {
-		t.Error("totp with an invalid secret succeeded")
+	if _, err := decodeTOTPSecret("!"); err == nil {
+		t.Error("invalid secret decoded")
 	}
 
 	if _, err := decodeTOTPSecret("gezdgnbvgy3tqojq===="); err != nil {

@@ -5,7 +5,8 @@ package main
 import (
 	"context"
 	"flag"
-	"log"
+	"fmt"
+	"os"
 
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 
@@ -20,17 +21,35 @@ var version = "dev"
 
 //go:generate go tool tfplugindocs generate --provider-name uptimekuma --rendered-provider-name "Uptime Kuma"
 
+// Swapped out by tests, so main itself is exercisable.
+var (
+	osExit = os.Exit
+	serve  = providerserver.Serve
+)
+
 func main() {
-	var debug bool
+	osExit(dispatch(context.Background(), os.Args[1:]))
+}
 
-	flag.BoolVar(&debug, "debug", false, "start the provider for a debugger")
-	flag.Parse()
+// dispatch serves the provider until Terraform is done with it and returns
+// the exit code.
+func dispatch(ctx context.Context, args []string) int {
+	flags := flag.NewFlagSet("terraform-provider-uptime-kuma", flag.ContinueOnError)
+	debug := flags.Bool("debug", false, "start the provider for a debugger")
 
-	err := providerserver.Serve(context.Background(), provider.New(version), providerserver.ServeOpts{
+	if err := flags.Parse(args); err != nil {
+		return 2
+	}
+
+	err := serve(ctx, provider.New(version), providerserver.ServeOpts{
 		Address: "registry.terraform.io/lifeofguenter/uptime-kuma",
-		Debug:   debug,
+		Debug:   *debug,
 	})
 	if err != nil {
-		log.Fatal(err)
+		fmt.Fprintln(os.Stderr, err)
+
+		return 1
 	}
+
+	return 0
 }

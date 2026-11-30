@@ -53,6 +53,14 @@ resource "uptimekuma_maintenance" "cron" {
   active           = false
 }
 
+resource "uptimekuma_maintenance" "every3days" {
+  title        = "%[1]s-every3days"
+  strategy     = "recurring-interval"
+  interval_day = 3
+  start_time   = "04:00"
+  end_time     = "04:30"
+}
+
 resource "uptimekuma_maintenance" "monthly" {
   title         = "%[1]s-monthly"
   strategy      = "recurring-day-of-month"
@@ -73,6 +81,7 @@ resource "uptimekuma_maintenance" "monthly" {
 					resource.TestCheckResourceAttr("uptimekuma_maintenance.cron", "duration_minutes", "45"),
 					resource.TestCheckResourceAttr("uptimekuma_maintenance.cron", "status", "inactive"),
 					resource.TestCheckResourceAttr("uptimekuma_maintenance.monthly", "days_of_month.#", "3"),
+					resource.TestCheckResourceAttr("uptimekuma_maintenance.every3days", "interval_day", "3"),
 				),
 			},
 			{

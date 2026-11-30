@@ -11,12 +11,12 @@ const sqlDateTime = "2006-01-02 15:04:05"
 
 // APIKey is a key for Uptime Kuma's /metrics endpoint.
 type APIKey struct {
-	ID          Int     `json:"id"`
-	Name        string  `json:"name"`
-	Active      Bool    `json:"active"`
-	Expires     *string `json:"expires"`
-	CreatedDate string  `json:"createdDate"`
-	Status      string  `json:"status"`
+	ID          Int    `json:"id"`
+	Name        string `json:"name"`
+	Active      Bool   `json:"active"`
+	Expires     string `json:"expires"`
+	CreatedDate string `json:"createdDate"`
+	Status      string `json:"status"`
 }
 
 // APIKeys returns every API key of the user. The keys themselves are only
@@ -98,14 +98,10 @@ func (c *Client) DeleteAPIKey(ctx context.Context, id int64) error {
 	return nil
 }
 
-// ParseServerTime reads a date the server stores in its own time zone.
-func (c *Client) ParseServerTime(ctx context.Context, s string) (time.Time, error) {
-	loc, err := c.ServerLocation(ctx)
-	if err != nil {
-		return time.Time{}, err
-	}
-
-	return parseLocalTime(s, loc)
+// Zone returns the time zone the server said it runs in, UTC before it said
+// anything.
+func (c *Client) Zone() *time.Location {
+	return LocationOrUTC(c.state.getInfo().ServerTimezone)
 }
 
 // The layouts dates without a zone come back in: as stored by SQLite and as

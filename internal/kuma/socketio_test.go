@@ -15,11 +15,11 @@ import (
 
 func TestSocketURL(t *testing.T) {
 	tests := map[string]string{
-		"http://kuma:3001":           "ws://kuma:3001/socket.io/?EIO=4&transport=websocket",
-		"https://kuma.example.com/":  "wss://kuma.example.com/socket.io/?EIO=4&transport=websocket",
-		"https://example.com/kuma":   "wss://example.com/kuma/socket.io/?EIO=4&transport=websocket",
-		"ws://kuma?x=1#frag":         "ws://kuma/socket.io/?EIO=4&transport=websocket",
-		"wss://kuma.example.com:443": "wss://kuma.example.com:443/socket.io/?EIO=4&transport=websocket",
+		"http://kuma:3001":             "ws://kuma:3001/socket.io/?EIO=4&transport=websocket",
+		"https://kuma.example.com/":    "wss://kuma.example.com/socket.io/?EIO=4&transport=websocket",
+		"https://example.com/kuma":     "wss://example.com/kuma/socket.io/?EIO=4&transport=websocket",
+		"http://kuma?x=1#frag":         "ws://kuma/socket.io/?EIO=4&transport=websocket",
+		"https://kuma.example.com:443": "wss://kuma.example.com:443/socket.io/?EIO=4&transport=websocket",
 	}
 
 	for in, want := range tests {
@@ -29,7 +29,7 @@ func TestSocketURL(t *testing.T) {
 		}
 	}
 
-	for _, bad := range []string{"", "kuma:3001", "ftp://kuma", "http://", "http://[::1"} {
+	for _, bad := range []string{"", "kuma:3001", "ftp://kuma", "ws://kuma", "http://", "http://[::1"} {
 		if _, err := socketURL(bad); err == nil {
 			t.Errorf("socketURL(%q) succeeded", bad)
 		}

@@ -105,10 +105,6 @@ func (r *apiKeyResource) Create(ctx context.Context, req resource.CreateRequest,
 
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 
-	if resp.Diagnostics.HasError() {
-		return
-	}
-
 	var expires *time.Time
 
 	if !plan.Expires.IsNull() {
@@ -131,9 +127,7 @@ func (r *apiKeyResource) Create(ctx context.Context, req resource.CreateRequest,
 	plan.ID = types.Int64Value(id)
 	plan.Key = types.StringValue(key)
 
-	if !r.read(ctx, &plan, &resp.Diagnostics) {
-		resp.Diagnostics.AddError("Create API key", "The new key is not in the server's list.")
-	}
+	mustExist(r.read(ctx, &plan, &resp.Diagnostics), "API key", &resp.Diagnostics)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 }
@@ -154,41 +148,10 @@ func (r *apiKeyResource) read(ctx context.Context, m *apiKeyModel, diags *diag.D
 	m.Name = types.StringValue(k.Name)
 	m.Active = types.BoolValue(bool(k.Active))
 	m.Status = types.StringValue(k.Status)
-
-	if k.Expires == nil || *k.Expires == "" {
-		m.Expires = timetypes.NewRFC3339Null()
-	} else {
-		t, err := r.client.ParseServerTime(ctx, *k.Expires)
-		if err != nil {
-			errorDiag(diags, "Read API key", err)
-
-			return true
-		}
-
-		if !m.Expires.IsNull() {
-			// The configured text stands when it is the same instant.
-			if prior, d := m.Expires.ValueRFC3339Time(); !d.HasError() && prior.Equal(t) {
-				t = prior
-			}
-		}
-
-		m.Expires = timetypes.NewRFC3339TimeValue(t)
-	}
-
-	if k.CreatedDate != "" {
-		t, err := r.client.ParseServerTime(ctx, k.CreatedDate)
-		if err == nil {
-			m.Created = timetypes.NewRFC3339TimeValue(t.UTC())
-		}
-	}
-
-	if m.Created.IsUnknown() {
-		m.Created = timetypes.NewRFC3339Null()
-	}
-
-	if m.Key.IsUnknown() {
-		m.Key = types.StringNull()
-	}
+	// The server compares the expiry in its own zone and stamps the creation
+	// in UTC.
+	m.Expires = timestamp(k.Expires, r.client.Zone(), m.Expires)
+	m.Created = timestamp(k.CreatedDate, time.UTC, m.Created)
 
 	return true
 }
@@ -232,7 +195,7 @@ func (r *apiKeyResource) Update(ctx context.Context, req resource.UpdateRequest,
 	plan.ID = state.ID
 	plan.Key = state.Key
 	plan.Created = state.Created
-	r.read(ctx, &plan, &resp.Diagnostics)
+	mustExist(r.read(ctx, &plan, &resp.Diagnostics), "API key", &resp.Diagnostics)
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 }
 

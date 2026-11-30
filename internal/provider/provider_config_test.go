@@ -103,6 +103,22 @@ data "uptimekuma_monitor" "m" {
 			},
 			{
 				Config: hcl(`
+data "uptimekuma_notification" "n" {
+  name = %q
+}
+`, n),
+				ExpectError: regexp.MustCompile(`No notification found`),
+			},
+			{
+				Config: hcl(`
+data "uptimekuma_docker_host" "d" {
+  id = 999999
+}
+`),
+				ExpectError: regexp.MustCompile(`No Docker host found`),
+			},
+			{
+				Config: hcl(`
 data "uptimekuma_status_page" "p" {
   slug = %q
 }

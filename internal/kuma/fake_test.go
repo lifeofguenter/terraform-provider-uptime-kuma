@@ -63,6 +63,14 @@ func (f *fakeConn) emit(event string, args ...any) {
 
 type handlerFunc func(f *fakeConn, args []json.RawMessage) any
 
+// What a handler returns for an answer that is not one value.
+type (
+	// hangUp closes the connection instead of answering.
+	hangUp struct{}
+	// noArgs answers with no arguments at all.
+	noArgs struct{}
+)
+
 // serve answers calls with the handler for their event until the client
 // goes away. An event without a handler is never answered.
 func (f *fakeConn) serve(handlers map[string]handlerFunc) {
@@ -95,8 +103,17 @@ func (f *fakeConn) serve(handlers map[string]handlerFunc) {
 			continue
 		}
 
-		res, _ := json.Marshal([]any{h(f, args[1:])})
-		f.send("43" + id + string(res))
+		switch answer := h(f, args[1:]).(type) {
+		case hangUp:
+			f.send("1")
+
+			return
+		case noArgs:
+			f.send("43" + id + "[]")
+		default:
+			res, _ := json.Marshal([]any{answer})
+			f.send("43" + id + string(res))
+		}
 	}
 }
 
@@ -104,9 +121,17 @@ func (f *fakeConn) serve(handlers map[string]handlerFunc) {
 func fakeServer(t testing.TB, script func(f *fakeConn)) string {
 	t.Helper()
 
+	return fakeServerWithHTTP(t, script, http.NotFound)
+}
+
+// fakeServerWithHTTP also answers plain HTTP requests with web.
+func fakeServerWithHTTP(t testing.TB, script func(f *fakeConn), web http.HandlerFunc) string {
+	t.Helper()
+
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/socket.io/" {
-			http.NotFound(w, r)
+		// An instance at the root, or under /kuma behind a proxy.
+		if r.URL.Path != "/socket.io/" && r.URL.Path != "/kuma/socket.io/" {
+			web(w, r)
 
 			return
 		}

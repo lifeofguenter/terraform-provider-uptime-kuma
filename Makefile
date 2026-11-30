@@ -55,7 +55,7 @@ test: test-up ## Run the unit and acceptance tests
 
 
 .PHONY: cover
-cover: test-up ## Run the tests gated at 85% coverage, writing coverage.out
+cover: test-up ## Run the tests gated at 100% coverage, writing coverage.out
 	bash scripts/cover-gate.sh
 
 
