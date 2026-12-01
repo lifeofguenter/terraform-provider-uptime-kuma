@@ -4,6 +4,7 @@ page_title: "Uptime Kuma Provider"
 description: |-
   Manages monitors, notifications, status pages and the rest of an Uptime Kuma https://github.com/louislam/uptime-kuma 2 instance.
   Uptime Kuma has no REST API for its configuration, and its API keys only open the Prometheus /metrics endpoint. The provider logs in with a username and password, as the web interface does.
+  Needs Terraform 1.0 or later.
 ---
 
 # Uptime Kuma Provider
@@ -11,6 +12,8 @@ description: |-
 Manages monitors, notifications, status pages and the rest of an [Uptime Kuma](https://github.com/louislam/uptime-kuma) 2 instance.
 
 Uptime Kuma has no REST API for its configuration, and its API keys only open the Prometheus `/metrics` endpoint. The provider logs in with a username and password, as the web interface does.
+
+Needs Terraform 1.0 or later.
 
 ## Example Usage
 

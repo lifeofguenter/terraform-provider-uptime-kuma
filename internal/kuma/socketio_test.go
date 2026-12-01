@@ -178,7 +178,9 @@ func TestEventsReachTheHandler(t *testing.T) {
 		f.send(`45-["binary",{}]`)      // binary: not used by Uptime Kuma, ignored
 		f.send(`4299["asks-ack",true]`) // the client never acknowledges
 		f.send(`42["last"]`)
-		<-done
+		// Open until the test is over: a hang-up once "last" is handled
+		// would race the check below for it.
+		<-f.t.Context().Done()
 	}, func(event string, args []json.RawMessage) {
 		mu.Lock()
 		events = append(events, event+":"+itoa(len(args)))
