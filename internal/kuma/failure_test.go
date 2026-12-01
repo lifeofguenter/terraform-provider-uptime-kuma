@@ -134,11 +134,27 @@ func TestLoginCallsThatFail(t *testing.T) {
 	}
 }
 
+// A prompt that arrives while the last one is still unread is dropped: the
+// read loop never waits for it to be taken.
+func TestASecondPromptIsDropped(t *testing.T) {
+	prompt := make(chan string, 1)
+	on := (&Client{}).onEvent(prompt)
+
+	on("autoLogin", nil)
+	on("loginRequired", nil)
+
+	if got := <-prompt; got != "autoLogin" {
+		t.Fatalf("prompt %q, want the first one", got)
+	}
+
+	if n := len(prompt); n != 0 {
+		t.Fatalf("%d prompts left, want none", n)
+	}
+}
+
 func TestAnswersThatCannotBeUsed(t *testing.T) {
 	url := fakeServer(t, func(f *fakeConn) {
 		f.open()
-		// A second prompt is not waited for: it goes nowhere.
-		f.emit("autoLogin")
 		f.emit("autoLogin")
 		f.serve(map[string]handlerFunc{
 			"getTags":      func(*fakeConn, []json.RawMessage) any { return noArgs{} },

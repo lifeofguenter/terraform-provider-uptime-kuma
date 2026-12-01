@@ -28,14 +28,11 @@ func TestProviderNeedsURL(t *testing.T) {
 				ExpectError: regexp.MustCompile(`scheme must be http or https`),
 			},
 			{
+				// uuid() is unknown until apply.
 				Config: `
-resource "terraform_data" "seed" {
-  input = "seed"
-}
-
 provider "uptimekuma" {
-  url     = "http://${terraform_data.seed.output}.example.com"
-  headers = { X-Seed = terraform_data.seed.output }
+  url     = "http://${uuid()}.example.com"
+  headers = { X-Seed = uuid() }
 }
 ` + lookup,
 				ExpectError: regexp.MustCompile(`(?s)Unknown url.*Unknown headers`),

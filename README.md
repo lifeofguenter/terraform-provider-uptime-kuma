@@ -4,6 +4,7 @@
 [![Coverage Status](https://coveralls.io/repos/github/lifeofguenter/terraform-provider-uptime-kuma/badge.svg?branch=main)](https://coveralls.io/github/lifeofguenter/terraform-provider-uptime-kuma?branch=main)
 
 Terraform provider for [Uptime Kuma](https://github.com/louislam/uptime-kuma) 2.
+Needs Terraform 1.0 or later.
 
 | Resources | Data sources |
 | :--- | :--- |
