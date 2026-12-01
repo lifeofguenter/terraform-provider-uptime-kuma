@@ -10,7 +10,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 
-	"github.com/lifeofguenter/terraform-provider-uptime-kuma/internal/kumatest"
+	"github.com/lifeofguenter/terraform-provider-uptimekuma/internal/kumatest"
 )
 
 // The acceptance tests run against the instance internal/kumatest points

@@ -9,7 +9,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 
-	"github.com/lifeofguenter/terraform-provider-uptime-kuma/internal/kumatest"
+	"github.com/lifeofguenter/terraform-provider-uptimekuma/internal/kumatest"
 )
 
 // Objects deleted outside Terraform leave the state on the next refresh,

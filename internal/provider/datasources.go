@@ -12,7 +12,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
-	"github.com/lifeofguenter/terraform-provider-uptime-kuma/internal/kuma"
+	"github.com/lifeofguenter/terraform-provider-uptimekuma/internal/kuma"
 )
 
 // Data sources that look an object up by id or by name, exactly one of

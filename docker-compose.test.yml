@@ -3,7 +3,7 @@
 # test and e2e jobs the same image, settings and health check as a service
 # (.github/workflows/ci.yml): change them together. The port is the default
 # in internal/kumatest.
-name: terraform-provider-uptime-kuma-test
+name: terraform-provider-uptimekuma-test
 
 services:
   uptime-kuma:

@@ -1,4 +1,4 @@
-module github.com/lifeofguenter/terraform-provider-uptime-kuma
+module github.com/lifeofguenter/terraform-provider-uptimekuma
 
 go 1.27.4
 

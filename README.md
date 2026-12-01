@@ -1,7 +1,7 @@
-# terraform-provider-uptime-kuma
+# terraform-provider-uptimekuma
 
-[![ci](https://github.com/lifeofguenter/terraform-provider-uptime-kuma/actions/workflows/ci.yml/badge.svg)](https://github.com/lifeofguenter/terraform-provider-uptime-kuma/actions/workflows/ci.yml)
-[![Coverage Status](https://coveralls.io/repos/github/lifeofguenter/terraform-provider-uptime-kuma/badge.svg?branch=main)](https://coveralls.io/github/lifeofguenter/terraform-provider-uptime-kuma?branch=main)
+[![ci](https://github.com/lifeofguenter/terraform-provider-uptimekuma/actions/workflows/ci.yml/badge.svg)](https://github.com/lifeofguenter/terraform-provider-uptimekuma/actions/workflows/ci.yml)
+[![Coverage Status](https://coveralls.io/repos/github/lifeofguenter/terraform-provider-uptimekuma/badge.svg?branch=main)](https://coveralls.io/github/lifeofguenter/terraform-provider-uptimekuma?branch=main)
 
 Terraform provider for [Uptime Kuma](https://github.com/louislam/uptime-kuma) 2.
 Needs Terraform 1.0 or later.
@@ -18,7 +18,7 @@ Needs Terraform 1.0 or later.
 | `uptimekuma_remote_browser` | |
 | `uptimekuma_api_key` | |
 
-Documentation: [registry.terraform.io/providers/lifeofguenter/uptime-kuma](https://registry.terraform.io/providers/lifeofguenter/uptime-kuma/latest/docs), generated into [docs/](docs/).
+Documentation: [registry.terraform.io/providers/lifeofguenter/uptimekuma](https://registry.terraform.io/providers/lifeofguenter/uptimekuma/latest/docs), generated into [docs/](docs/).
 
 ## Usage
 
@@ -26,7 +26,7 @@ Documentation: [registry.terraform.io/providers/lifeofguenter/uptime-kuma](https
 terraform {
   required_providers {
     uptimekuma = {
-      source = "lifeofguenter/uptime-kuma"
+      source = "lifeofguenter/uptimekuma"
     }
   }
 }
@@ -43,9 +43,6 @@ resource "uptimekuma_monitor" "website" {
   url  = "https://www.example.com"
 }
 ```
-
-The local name is `uptimekuma`, as in the resource names. Under any other
-local name, every resource needs a `provider` argument.
 
 ### Login
 
@@ -90,7 +87,7 @@ To try a local build, `make install` and point Terraform at it in
 ```hcl
 provider_installation {
   dev_overrides {
-    "lifeofguenter/uptime-kuma" = "/path/to/go/bin"
+    "lifeofguenter/uptimekuma" = "/path/to/go/bin"
   }
   direct {}
 }

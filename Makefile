@@ -16,7 +16,7 @@ help: ## Show this help
 
 .PHONY: build
 build: ## Build the provider binary
-	go build -trimpath -o terraform-provider-uptime-kuma .
+	go build -trimpath -o terraform-provider-uptimekuma .
 
 
 .PHONY: install

@@ -8,7 +8,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 
-	"github.com/lifeofguenter/terraform-provider-uptime-kuma/internal/kumatest"
+	"github.com/lifeofguenter/terraform-provider-uptimekuma/internal/kumatest"
 )
 
 // What the provider does when the server refuses a call, loses a list or
