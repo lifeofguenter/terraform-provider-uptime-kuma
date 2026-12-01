@@ -23,7 +23,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
-	"github.com/lifeofguenter/terraform-provider-uptime-kuma/internal/kuma"
+	"github.com/lifeofguenter/terraform-provider-uptimekuma/internal/kuma"
 )
 
 var (

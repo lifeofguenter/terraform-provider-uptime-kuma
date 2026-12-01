@@ -4,7 +4,7 @@
 /.playwright-mcp/
 
 # Build output
-/terraform-provider-uptime-kuma
+/terraform-provider-uptimekuma
 /dist/
 
 # Coverage

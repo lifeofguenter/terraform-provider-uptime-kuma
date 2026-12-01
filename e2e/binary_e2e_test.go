@@ -18,8 +18,8 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 
-	"github.com/lifeofguenter/terraform-provider-uptime-kuma/internal/kuma"
-	"github.com/lifeofguenter/terraform-provider-uptime-kuma/internal/kumatest"
+	"github.com/lifeofguenter/terraform-provider-uptimekuma/internal/kuma"
+	"github.com/lifeofguenter/terraform-provider-uptimekuma/internal/kumatest"
 )
 
 // TestBinary builds the provider as it is released and drives it with the
@@ -42,12 +42,12 @@ func TestBinary(t *testing.T) {
 	bin := filepath.Join(dir, "bin")
 	work := filepath.Join(dir, "work")
 
-	run(t, "", nil, "go", "build", "-trimpath", "-o", filepath.Join(bin, "terraform-provider-uptime-kuma"), "..")
+	run(t, "", nil, "go", "build", "-trimpath", "-o", filepath.Join(bin, "terraform-provider-uptimekuma"), "..")
 
 	tfrc := filepath.Join(dir, "terraform.rc")
 	writeFile(t, tfrc, fmt.Sprintf(`provider_installation {
   dev_overrides {
-    "lifeofguenter/uptime-kuma" = %q
+    "lifeofguenter/uptimekuma" = %q
   }
   direct {}
 }

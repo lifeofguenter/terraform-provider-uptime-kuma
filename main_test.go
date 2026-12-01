@@ -15,7 +15,7 @@ func TestMainExitsWithTheCode(t *testing.T) {
 
 	oldExit, oldArgs := osExit, os.Args
 	osExit = func(c int) { code = c }
-	os.Args = []string{"terraform-provider-uptime-kuma", "-no-such-flag"}
+	os.Args = []string{"terraform-provider-uptimekuma", "-no-such-flag"}
 
 	t.Cleanup(func() { osExit, os.Args = oldExit, oldArgs })
 
@@ -51,7 +51,7 @@ func TestDispatchServes(t *testing.T) {
 		t.Fatalf("exit code %d, want 0", code)
 	}
 
-	if got.Address != "registry.terraform.io/lifeofguenter/uptime-kuma" || !got.Debug {
+	if got.Address != "registry.terraform.io/lifeofguenter/uptimekuma" || !got.Debug {
 		t.Fatalf("served with %+v", got)
 	}
 }

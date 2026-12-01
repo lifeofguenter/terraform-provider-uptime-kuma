@@ -16,7 +16,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
-	"github.com/lifeofguenter/terraform-provider-uptime-kuma/internal/kuma"
+	"github.com/lifeofguenter/terraform-provider-uptimekuma/internal/kuma"
 )
 
 // A request whose values do not fit the resource's schema is refused before

@@ -4,6 +4,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  # release.yml runs every check on the tagged commit before it publishes.
+  workflow_call:
 
 permissions:
   contents: read
@@ -46,7 +48,7 @@ jobs:
     # machine. The runner starts it before the first step, once healthy,
     # and removes it when the job ends.
     services:
-      terraform-provider-uptime-kuma-test-uptime-kuma:
+      terraform-provider-uptimekuma-test-uptime-kuma:
         image: louislam/uptime-kuma:2
         env:
           UPTIME_KUMA_DB_TYPE: sqlite
@@ -95,7 +97,7 @@ jobs:
     timeout-minutes: 15
     # The same image, settings and health check as docker-compose.test.yml.
     services:
-      terraform-provider-uptime-kuma-e2e-uptime-kuma:
+      terraform-provider-uptimekuma-e2e-uptime-kuma:
         image: louislam/uptime-kuma:2
         env:
           UPTIME_KUMA_DB_TYPE: sqlite

@@ -1,4 +1,4 @@
-// Command terraform-provider-uptime-kuma is the Terraform provider for
+// Command terraform-provider-uptimekuma is the Terraform provider for
 // Uptime Kuma.
 package main
 
@@ -13,7 +13,7 @@ import (
 	// Time zone names work on systems without a zone database.
 	_ "time/tzdata"
 
-	"github.com/lifeofguenter/terraform-provider-uptime-kuma/internal/provider"
+	"github.com/lifeofguenter/terraform-provider-uptimekuma/internal/provider"
 )
 
 // Set by the release build.
@@ -34,7 +34,7 @@ func main() {
 // dispatch serves the provider until Terraform is done with it and returns
 // the exit code.
 func dispatch(ctx context.Context, args []string) int {
-	flags := flag.NewFlagSet("terraform-provider-uptime-kuma", flag.ContinueOnError)
+	flags := flag.NewFlagSet("terraform-provider-uptimekuma", flag.ContinueOnError)
 	debug := flags.Bool("debug", false, "start the provider for a debugger")
 
 	if err := flags.Parse(args); err != nil {
@@ -42,7 +42,7 @@ func dispatch(ctx context.Context, args []string) int {
 	}
 
 	err := serve(ctx, provider.New(version), providerserver.ServeOpts{
-		Address: "registry.terraform.io/lifeofguenter/uptime-kuma",
+		Address: "registry.terraform.io/lifeofguenter/uptimekuma",
 		Debug:   *debug,
 	})
 	if err != nil {

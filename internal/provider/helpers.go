@@ -14,7 +14,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
-	"github.com/lifeofguenter/terraform-provider-uptime-kuma/internal/kuma"
+	"github.com/lifeofguenter/terraform-provider-uptimekuma/internal/kuma"
 )
 
 // base is what every resource and data source shares: the client the

@@ -21,7 +21,7 @@ Needs Terraform 1.0 or later.
 terraform {
   required_providers {
     uptimekuma = {
-      source = "lifeofguenter/uptime-kuma"
+      source = "lifeofguenter/uptimekuma"
     }
   }
 }

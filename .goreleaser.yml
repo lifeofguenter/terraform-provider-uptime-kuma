@@ -5,6 +5,11 @@
 # Build locally: goreleaser release --snapshot --clean --skip=sign
 version: 2
 
+# The registry takes only files named after the repository,
+# terraform-provider-<type>: never left to the git remote or the checkout's
+# directory name.
+project_name: terraform-provider-uptimekuma
+
 before:
   hooks:
     - go mod tidy

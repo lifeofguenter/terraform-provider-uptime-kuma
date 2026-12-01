@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lifeofguenter/terraform-provider-uptime-kuma/internal/kuma"
-	"github.com/lifeofguenter/terraform-provider-uptime-kuma/internal/kumatest"
+	"github.com/lifeofguenter/terraform-provider-uptimekuma/internal/kuma"
+	"github.com/lifeofguenter/terraform-provider-uptimekuma/internal/kumatest"
 )
 
 // These run against a real Uptime Kuma: see internal/kumatest.
