@@ -212,18 +212,7 @@ func TestWaitingForAConnectionHonoursTheContext(t *testing.T) {
 	first := make(chan error, 1)
 	go func() { first <- c.Connect(context.Background()) }()
 
-	// Let the first caller start connecting.
-	for {
-		c.mu.Lock()
-		connecting := c.connecting != nil
-		c.mu.Unlock()
-
-		if connecting {
-			break
-		}
-
-		time.Sleep(5 * time.Millisecond)
-	}
+	untilConnecting(t, c, first)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
@@ -244,6 +233,133 @@ func TestWaitingForAConnectionHonoursTheContext(t *testing.T) {
 	}
 }
 
+// waitWatcher is a context that tells when a caller starts waiting on it.
+type waitWatcher struct {
+	context.Context
+	once    sync.Once
+	waiting chan struct{}
+}
+
+func (w *waitWatcher) Done() <-chan struct{} {
+	w.once.Do(func() { close(w.waiting) })
+
+	return w.Context.Done()
+}
+
+// untilConnecting returns once the first caller is connecting, and fails
+// the test if that caller is already done.
+func untilConnecting(t *testing.T, c *Client, first <-chan error) {
+	t.Helper()
+
+	for {
+		c.mu.Lock()
+		connecting := c.connecting != nil
+		c.mu.Unlock()
+
+		if connecting {
+			return
+		}
+
+		select {
+		case err := <-first:
+			t.Fatalf("first caller done before it was connecting: %v", err)
+		case <-time.After(5 * time.Millisecond):
+		}
+	}
+}
+
+// waitingCaller starts a second caller and returns once it waits for the
+// connection under way: when that connection finishes, the second caller
+// cannot find it ready instead.
+func waitingCaller(t *testing.T, c *Client) <-chan error {
+	t.Helper()
+
+	ctx := &waitWatcher{Context: context.Background(), waiting: make(chan struct{})}
+
+	done := make(chan error, 1)
+	go func() { done <- c.Connect(ctx) }()
+
+	select {
+	case <-ctx.waiting:
+	case <-time.After(3 * time.Second):
+		t.Fatal("second caller did not wait for the connection")
+	}
+
+	return done
+}
+
+func TestWaitingCallerSharesTheConnection(t *testing.T) {
+	release := make(chan struct{})
+
+	var dials atomic.Int32
+
+	url := fakeServer(t, func(f *fakeConn) {
+		dials.Add(1)
+		f.open()
+		<-release
+		f.emit("autoLogin")
+		f.serve(nil)
+	})
+	t.Cleanup(func() {
+		select {
+		case <-release:
+		default:
+			close(release)
+		}
+	})
+
+	c := newTestClient(t, Config{URL: url, Timeout: 3 * time.Second})
+
+	first := make(chan error, 1)
+	go func() { first <- c.Connect(context.Background()) }()
+
+	untilConnecting(t, c, first)
+	second := waitingCaller(t, c)
+
+	close(release)
+
+	for name, done := range map[string]<-chan error{"first": first, "second": second} {
+		if err := <-done; err != nil {
+			t.Fatalf("%s caller: %v", name, err)
+		}
+	}
+
+	if n := dials.Load(); n != 1 {
+		t.Fatalf("%d connections, want 1", n)
+	}
+}
+
+// What the server sends on its own reaches the client: a monitor deleted
+// elsewhere and the maintenance windows.
+func TestPushesReachTheState(t *testing.T) {
+	url := fakeServer(t, func(f *fakeConn) {
+		f.open()
+		f.emit("monitorList", map[string]any{"1": map[string]any{"id": 1}, "2": map[string]any{"id": 2}})
+		f.emit("deleteMonitorFromList", 1)
+		f.emit("maintenanceList", map[string]any{"3": map[string]any{"id": 3}})
+		f.emit("autoLogin")
+		f.serve(nil)
+	})
+
+	c := newTestClient(t, Config{URL: url})
+
+	if err := c.Connect(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, ok := c.state.monitor(1); ok {
+		t.Error("monitor 1 still known after the server deleted it")
+	}
+
+	if _, ok := c.state.monitor(2); !ok {
+		t.Error("monitor 2 unknown")
+	}
+
+	if !c.state.maintenance(3) {
+		t.Error("maintenance 3 unknown")
+	}
+}
+
 func TestWaitingCallerGetsTheConnectError(t *testing.T) {
 	release := make(chan struct{})
 
@@ -258,22 +374,9 @@ func TestWaitingCallerGetsTheConnectError(t *testing.T) {
 	first := make(chan error, 1)
 	go func() { first <- c.Connect(context.Background()) }()
 
-	for {
-		c.mu.Lock()
-		connecting := c.connecting != nil
-		c.mu.Unlock()
+	untilConnecting(t, c, first)
+	second := waitingCaller(t, c)
 
-		if connecting {
-			break
-		}
-
-		time.Sleep(5 * time.Millisecond)
-	}
-
-	second := make(chan error, 1)
-	go func() { second <- c.Connect(context.Background()) }()
-
-	time.Sleep(50 * time.Millisecond)
 	close(release)
 
 	if err := <-first; !errors.Is(err, ErrClosed) {
@@ -425,5 +528,41 @@ func TestMessage(t *testing.T) {
 		if got := message(in); got != want {
 			t.Errorf("message(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+// Until the server sends its API key list again, which it does only after
+// answering a delete, the client's own list loses the deleted key and keeps
+// the others.
+func TestDeletingAnAPIKeyKeepsTheOthers(t *testing.T) {
+	url := fakeServer(t, func(f *fakeConn) {
+		f.open()
+		f.emit("apiKeyList", []map[string]any{{"id": 1}, {"id": 2}})
+		f.emit("autoLogin")
+		f.serve(map[string]handlerFunc{"deleteAPIKey": ok(nil)})
+	})
+
+	c := newTestClient(t, Config{URL: url})
+
+	if err := c.DeleteAPIKey(context.Background(), 1); err != nil {
+		t.Fatal(err)
+	}
+
+	var ids []int64
+
+	for _, raw := range c.state.list("apiKeyList") {
+		var k struct {
+			ID int64 `json:"id"`
+		}
+
+		if err := json.Unmarshal(raw, &k); err != nil {
+			t.Fatal(err)
+		}
+
+		ids = append(ids, k.ID)
+	}
+
+	if len(ids) != 1 || ids[0] != 2 {
+		t.Fatalf("keys left = %v, want [2]", ids)
 	}
 }
